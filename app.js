@@ -476,3 +476,220 @@ if ("serviceWorker" in navigator) {
 applyLanguageUI();
 refreshSavedSurahs();
 choose(1, { restoreSavedAyah: true, scrollToReading: false });
+
+
+
+const ADMIN_PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v11";
+const ADMIN_MANAGER_NAME = "Aland Haji";
+
+const adminToggleBtn = document.getElementById("adminToggleBtn");
+const adminLockCard = document.getElementById("adminLockCard");
+const adminPinInput = document.getElementById("adminPinInput");
+const adminUnlockBtn = document.getElementById("adminUnlockBtn");
+const adminCancelLockBtn = document.getElementById("adminCancelLockBtn");
+const adminLockMsg = document.getElementById("adminLockMsg");
+
+const adminPanel = document.getElementById("adminPanel");
+const adminManagerBadge = document.getElementById("adminManagerBadge");
+const lockAdminBtn = document.getElementById("lockAdminBtn");
+const closeAdminBtn = document.getElementById("closeAdminBtn");
+const adminStatsEl = document.getElementById("adminStats");
+const adminStatusEl = document.getElementById("adminStatus");
+const scanLocalAudioBtn = document.getElementById("scanLocalAudioBtn");
+const deleteCurrentSavedBtn = document.getElementById("deleteCurrentSavedBtn");
+const clearCacheBtn = document.getElementById("clearCacheBtn");
+const localAudioReportEl = document.getElementById("localAudioReport");
+
+function syncAdminManagerLabel() {
+  if (adminManagerBadge) {
+    adminManagerBadge.textContent = `المدير: ${ADMIN_MANAGER_NAME}`;
+  }
+}
+
+function isAdminUnlocked() {
+  try {
+    return sessionStorage.getItem(ADMIN_UNLOCK_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
+function setAdminUnlocked(val) {
+  try {
+    if (val) sessionStorage.setItem(ADMIN_UNLOCK_KEY, "1");
+    else sessionStorage.removeItem(ADMIN_UNLOCK_KEY);
+  } catch (e) {}
+}
+
+async function sha256Hex(str) {
+  if (window.crypto && window.crypto.subtle) {
+    const buf = new TextEncoder().encode(str);
+    const digest = await window.crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+function setAdminStatus(msg) {
+  if (adminStatusEl) adminStatusEl.textContent = msg;
+}
+
+function renderAdminStats() {
+  syncAdminManagerLabel();
+  if (!adminStatsEl) return;
+  const cachedTextCount = surahs.filter(s => localStorage.getItem("husary-text-" + s.number)).length;
+  const cachedTimingsCount = surahs.filter(s => localStorage.getItem("husary-timings-" + s.number)).length;
+  const savedAyahsCount = Object.keys(readingPositions || {}).length;
+  adminStatsEl.innerHTML = `
+    <div class="stat-box"><strong>${savedSurahs.size} / 114</strong><span>سور محفوظة أو متاحة محلياً</span></div>
+    <div class="stat-box"><strong>${cachedTextCount} / 114</strong><span>نصوص محفوظة بالكاش</span></div>
+    <div class="stat-box"><strong>${cachedTimingsCount} / 114</strong><span>توقيتات محفوظة بالكاش</span></div>
+    <div class="stat-box"><strong>${savedAyahsCount}</strong><span>مواضع قراءة محفوظة</span></div>
+  `;
+}
+
+function openAdminPanelView(welcomeMsg = "") {
+  syncAdminManagerLabel();
+  if (adminLockCard) adminLockCard.hidden = true;
+  if (adminPanel) {
+    adminPanel.hidden = false;
+    renderAdminStats();
+    if (welcomeMsg) setAdminStatus(welcomeMsg);
+    adminPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function openAdminFlow() {
+  if (isAdminUnlocked()) {
+    openAdminPanelView(`مرحباً بك، المدير: ${ADMIN_MANAGER_NAME}`);
+  } else {
+    if (adminPanel) adminPanel.hidden = true;
+    if (adminLockCard) {
+      adminLockCard.hidden = false;
+      if (adminLockMsg) adminLockMsg.textContent = "";
+      if (adminPinInput) {
+        adminPinInput.value = "";
+        adminPinInput.focus();
+      }
+      adminLockCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+}
+
+if (adminToggleBtn) {
+  adminToggleBtn.onclick = openAdminFlow;
+}
+
+if (adminCancelLockBtn && adminLockCard) {
+  adminCancelLockBtn.onclick = () => {
+    adminLockCard.hidden = true;
+    if (adminLockMsg) adminLockMsg.textContent = "";
+  };
+}
+
+if (adminUnlockBtn) {
+  adminUnlockBtn.onclick = async () => {
+    const entered = (adminPinInput ? adminPinInput.value : "").trim();
+    if (!entered) {
+      if (adminLockMsg) adminLockMsg.textContent = "يرجى إدخال كلمة المرور أولاً.";
+      return;
+    }
+    const enteredHash = await sha256Hex(entered);
+    const matchesDefault = entered === "1234" && ADMIN_PIN_HASH === "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+    if (enteredHash === ADMIN_PIN_HASH || matchesDefault) {
+      setAdminUnlocked(true);
+      if (adminLockMsg) adminLockMsg.textContent = "";
+      openAdminPanelView(`تم فتح لوحة الإدارة — المدير: ${ADMIN_MANAGER_NAME}`);
+    } else {
+      if (adminLockMsg) adminLockMsg.textContent = "كلمة المرور غير صحيحة.";
+    }
+  };
+}
+
+if (adminPinInput) {
+  adminPinInput.addEventListener("keydown", e => {
+    if (e.key === "Enter" && adminUnlockBtn) {
+      e.preventDefault();
+      adminUnlockBtn.click();
+    }
+  });
+}
+
+if (lockAdminBtn) {
+  lockAdminBtn.onclick = () => {
+    setAdminUnlocked(false);
+    if (adminPanel) adminPanel.hidden = true;
+    if (adminLockCard) adminLockCard.hidden = true;
+  };
+}
+
+if (closeAdminBtn && adminPanel) {
+  closeAdminBtn.onclick = () => {
+    adminPanel.hidden = true;
+  };
+}
+
+if (scanLocalAudioBtn) {
+  scanLocalAudioBtn.onclick = async () => {
+    setAdminStatus("جارٍ فحص ملفات الصوت المحلية في مجلد ./audio/ ...");
+    localAudioReportEl.innerHTML = "";
+    let found = 0;
+    for (const s of surahs) {
+      const exists = await hasLocalAudioFile(s.number);
+      if (exists) {
+        found += 1;
+        savedSurahs.add(s.number);
+      }
+      const chip = document.createElement("span");
+      chip.className = "local-chip" + (exists ? "" : " missing");
+      chip.textContent = `${pad(s.number)} ${s.ar}: ${exists ? "موجود" : "غير موجود"}`;
+      localAudioReportEl.appendChild(chip);
+    }
+    render(searchInput.value);
+    renderAdminStats();
+    setAdminStatus(`اكتمل الفحص: تم العثور على ${found} ملف صوتي محلي من أصل 114.`);
+  };
+}
+
+if (deleteCurrentSavedBtn) {
+  deleteCurrentSavedBtn.onclick = async () => {
+    const n = selected;
+    const key = "husary-surah-" + n;
+    try {
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("audio", "readwrite");
+        tx.objectStore("audio").delete(key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      savedSurahs.delete(n);
+      if (await hasLocalAudioFile(n)) savedSurahs.add(n);
+      render(searchInput.value);
+      renderAdminStats();
+      setAdminStatus(`تم حذف النسخة المخزّنة في المتصفح لسورة ${surahLabel(n)}.`);
+    } catch (e) {
+      setAdminStatus("تعذر حذف السورة المحفوظة.");
+    }
+  };
+}
+
+if (clearCacheBtn) {
+  clearCacheBtn.onclick = () => {
+    Object.keys(localStorage).forEach(k => {
+      if (k.startsWith("husary-text-") || k.startsWith("husary-timings-")) {
+        localStorage.removeItem(k);
+      }
+    });
+    renderAdminStats();
+    setAdminStatus("تم تنظيف كاش النصوص والتوقيتات المحلية بنجاح.");
+  };
+}
+
+syncAdminManagerLabel();

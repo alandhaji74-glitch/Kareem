@@ -9,6 +9,7 @@
 <body>
 <header>
 <div class="header-top">
+  <button type="button" id="adminToggleBtn" class="admin-trigger">وضع الإدارة</button>
   <div class="lang-dropdown" id="langDropdown">
     <button type="button" id="langTrigger" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false">
       <span id="currentLangFlag" class="flag-box"></span>
@@ -25,6 +26,40 @@
 </header>
 <main>
 <section class="intro"><div class="bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div><p data-i18n="introText">استمع واقرأ، واحفظ السور على جهازك للاستماع دون إنترنت.</p></section>
+
+<section id="adminLockCard" class="card admin-lock-card" hidden>
+  <div class="section-head">
+    <h2>تسجيل دخول الإدارة</h2>
+    <button type="button" id="adminCancelLockBtn" class="admin-close-btn">إلغاء</button>
+  </div>
+  <p class="admin-lock-hint">أدخل كلمة مرور الإدارة لفتح لوحة التحكم (الافتراضية المؤقتة: <code>1234</code> — يمكنك تغييرها من <code>ADMIN_PIN_HASH</code> في ملف <code>app.js</code>).</p>
+  <div class="admin-lock-row">
+    <input id="adminPinInput" type="password" placeholder="كلمة المرور..." autocomplete="current-password">
+    <button type="button" id="adminUnlockBtn">دخول</button>
+  </div>
+  <p id="adminLockMsg" class="admin-lock-msg" role="status"></p>
+</section>
+
+<section id="adminPanel" class="card admin-panel" hidden>
+  <div class="section-head">
+    <div class="admin-title-wrap">
+      <h2>لوحة إدارة التطبيق (Admin)</h2>
+      <span id="adminManagerBadge" class="admin-manager-badge">المدير: Aland Haji</span>
+    </div>
+    <div class="admin-head-actions">
+      <button type="button" id="lockAdminBtn" class="gold admin-close-btn">قفل الإدارة</button>
+      <button type="button" id="closeAdminBtn" class="admin-close-btn">إغلاق</button>
+    </div>
+  </div>
+  <div id="adminStats" class="admin-stats"></div>
+  <div class="admin-actions">
+    <button type="button" id="scanLocalAudioBtn">فحص ملفات الصوت المحلية (./audio/)</button>
+    <button type="button" id="deleteCurrentSavedBtn" class="stop">حذف صوت السورة الحالية المحفوظة</button>
+    <button type="button" id="clearCacheBtn" class="gold">تنظيف كاش النصوص والتوقيتات</button>
+  </div>
+  <p id="adminStatus" class="admin-status" role="status"></p>
+  <div id="localAudioReport" class="local-audio-report"></div>
+</section>
 
 <section class="player card">
 <div class="now"><span data-i18n="selectedSurahLabel">السورة المختارة</span><strong id="currentName">الفاتحة</strong></div>
