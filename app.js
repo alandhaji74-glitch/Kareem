@@ -480,7 +480,7 @@ choose(1, { restoreSavedAyah: true, scrollToReading: false });
 
 
 const ADMIN_PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
-const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v11";
+const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v12";
 const ADMIN_MANAGER_NAME = "Aland Haji";
 
 const adminToggleBtn = document.getElementById("adminToggleBtn");

@@ -3,3 +3,5 @@
 .admin-lock-card{border:2px solid #b99645;background:#fbf8ef}.admin-lock-hint{font-size:13px;color:#4f6457;margin:6px 0 10px}.admin-lock-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.admin-lock-row input{max-width:220px;background:#fffdf7}.admin-lock-msg{font-size:13px;color:#7a3d32;font-weight:bold;margin:8px 0 0}.admin-lock-msg:empty{display:none}.admin-head-actions{display:flex;gap:6px;flex-wrap:wrap}
 
 .admin-title-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.admin-title-wrap h2{margin:0}.admin-manager-badge{display:inline-flex;align-items:center;background:#073b2a;color:#f4df9b;border:1px solid #c49b43;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:bold}
+
+.admin-manager-only{font-size:15px;font-weight:bold;color:#073b2a;margin:8px 0 12px}
