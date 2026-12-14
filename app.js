@@ -479,8 +479,8 @@ choose(1, { restoreSavedAyah: true, scrollToReading: false });
 
 
 
-const ADMIN_PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
-const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v12";
+const ADMIN_PIN_HASH = "7a0dbd1cba3f466b660e6328d7ad7848d59b6209ab55d5237ee04653b64be3f2";
+const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v13";
 const ADMIN_MANAGER_NAME = "Aland Haji";
 
 const adminToggleBtn = document.getElementById("adminToggleBtn");
@@ -601,8 +601,7 @@ if (adminUnlockBtn) {
       return;
     }
     const enteredHash = await sha256Hex(entered);
-    const matchesDefault = entered === "1234" && ADMIN_PIN_HASH === "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
-    if (enteredHash === ADMIN_PIN_HASH || matchesDefault) {
+    if (enteredHash === ADMIN_PIN_HASH) {
       setAdminUnlocked(true);
       if (adminLockMsg) adminLockMsg.textContent = "";
       openAdminPanelView(`تم فتح لوحة الإدارة — المدير: ${ADMIN_MANAGER_NAME}`);
