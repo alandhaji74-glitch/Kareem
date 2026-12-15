@@ -10,13 +10,24 @@
 <header>
 <div class="header-top">
   <button type="button" id="adminToggleBtn" class="admin-trigger">وضع الإدارة</button>
-  <div class="lang-dropdown" id="langDropdown">
-    <button type="button" id="langTrigger" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false">
-      <span id="currentLangFlag" class="flag-box"></span>
-      <span id="currentLangName">العربية</span>
-      <span class="lang-arrow">▾</span>
-    </button>
-    <ul id="langMenu" class="lang-menu" role="listbox" hidden></ul>
+  <div class="header-left-controls">
+    <div class="lang-dropdown" id="langDropdown">
+      <button type="button" id="langTrigger" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false">
+        <span id="currentLangFlag" class="flag-box"></span>
+        <span id="currentLangName">العربية</span>
+        <span class="lang-arrow">▾</span>
+      </button>
+      <ul id="langMenu" class="lang-menu" role="listbox" hidden></ul>
+    </div>
+    <div class="nav-drawer-wrap" id="navMenuWrap">
+      <button type="button" id="navMenuTrigger" class="hamburger-btn" aria-label="القائمة" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <ul id="navDrawerMenu" class="nav-drawer-menu" role="menu" hidden>
+        <li role="none"><button type="button" id="menuQuranBtn" class="nav-drawer-item active" role="menuitem" data-i18n="menuQuran">القرآن الكريم</button></li>
+        <li role="none"><button type="button" id="menuPrayerBtn" class="nav-drawer-item" role="menuitem" data-i18n="prayerHeading">مواقيت الصلاة</button></li>
+      </ul>
+    </div>
   </div>
 </div>
 <div class="ornament">۞</div>
@@ -80,6 +91,33 @@
 <input id="search" class="top-search-input" type="search" placeholder="ابحث عن سورة...">
 </div>
 <div id="searchResults" class="search-results" aria-live="polite"></div>
+</section>
+
+<section class="card prayer-card" id="prayerSection" hidden>
+<div class="section-head">
+  <div class="prayer-title-wrap">
+    <h2 data-i18n="prayerHeading">مواقيت الصلاة</h2>
+    <span id="prayerLocationLabel" class="prayer-location-badge" data-i18n="prayerLocationPrompt">اضغط لتحديد الموقع</span>
+  </div>
+  <div class="prayer-head-actions">
+    <button type="button" id="locatePrayerBtn" class="prayer-btn" data-i18n="prayerLocateBtn">تحديد موقعي</button>
+    <button type="button" id="refreshPrayerBtn" class="gold prayer-btn" data-i18n="prayerRefreshBtn">تحديث</button>
+  </div>
+</div>
+<div class="prayer-next-banner" id="prayerNextBanner" hidden>
+  <span class="prayer-next-label" data-i18n="prayerNextLabel">الصلاة القادمة:</span>
+  <strong id="prayerNextName">—</strong>
+  <span class="prayer-countdown-pill" id="prayerCountdown">00:00:00</span>
+</div>
+<div class="prayer-grid" id="prayerGrid">
+  <div class="prayer-item" data-prayer="Fajr"><span class="prayer-name" data-i18n="prayerFajr">الفجر</span><strong class="prayer-time" id="time-Fajr">--:--</strong></div>
+  <div class="prayer-item" data-prayer="Sunrise"><span class="prayer-name" data-i18n="prayerSunrise">الشروق</span><strong class="prayer-time" id="time-Sunrise">--:--</strong></div>
+  <div class="prayer-item" data-prayer="Dhuhr"><span class="prayer-name" data-i18n="prayerDhuhr">الظهر</span><strong class="prayer-time" id="time-Dhuhr">--:--</strong></div>
+  <div class="prayer-item" data-prayer="Asr"><span class="prayer-name" data-i18n="prayerAsr">العصر</span><strong class="prayer-time" id="time-Asr">--:--</strong></div>
+  <div class="prayer-item" data-prayer="Maghrib"><span class="prayer-name" data-i18n="prayerMaghrib">المغرب</span><strong class="prayer-time" id="time-Maghrib">--:--</strong></div>
+  <div class="prayer-item" data-prayer="Isha"><span class="prayer-name" data-i18n="prayerIsha">العشاء</span><strong class="prayer-time" id="time-Isha">--:--</strong></div>
+</div>
+<p id="prayerStatus" class="prayer-status" role="status"></p>
 </section>
 
 <section class="card reading" id="readingSection">

@@ -480,7 +480,7 @@ choose(1, { restoreSavedAyah: true, scrollToReading: false });
 
 
 const ADMIN_PIN_HASH = "7a0dbd1cba3f466b660e6328d7ad7848d59b6209ab55d5237ee04653b64be3f2";
-const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v13";
+const ADMIN_UNLOCK_KEY = "husary-admin-unlocked-v15";
 const ADMIN_MANAGER_NAME = "Aland Haji";
 
 const adminToggleBtn = document.getElementById("adminToggleBtn");
@@ -692,3 +692,405 @@ if (clearCacheBtn) {
 }
 
 syncAdminManagerLabel();
+
+
+// ===== Prayer Times Module (Permission-based Geolocation + Offline Monthly Cache + Countdown) =====
+const PRAYER_COORDS_KEY = "husary-prayer-coords-v1";
+const PRAYER_CACHE_KEY = "husary-prayer-calendar-v1";
+const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+const PRAYER_I18N_MAP = {
+  Fajr: "prayerFajr",
+  Sunrise: "prayerSunrise",
+  Dhuhr: "prayerDhuhr",
+  Asr: "prayerAsr",
+  Maghrib: "prayerMaghrib",
+  Isha: "prayerIsha"
+};
+
+const locatePrayerBtn = document.getElementById("locatePrayerBtn");
+const refreshPrayerBtn = document.getElementById("refreshPrayerBtn");
+const prayerLocationLabel = document.getElementById("prayerLocationLabel");
+const prayerNextBanner = document.getElementById("prayerNextBanner");
+const prayerNextName = document.getElementById("prayerNextName");
+const prayerCountdown = document.getElementById("prayerCountdown");
+const prayerStatusEl = document.getElementById("prayerStatus");
+
+let currentTodayTimings = null;
+let currentTomorrowTimings = null;
+let prayerCountdownTimer = null;
+
+function setPrayerStatus(msg) {
+  if (prayerStatusEl) prayerStatusEl.textContent = msg;
+}
+
+function getSavedPrayerCoords() {
+  try {
+    const raw = localStorage.getItem(PRAYER_COORDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed.lat === "number" && typeof parsed.lon === "number") {
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function savePrayerCoords(coords) {
+  try {
+    localStorage.setItem(PRAYER_COORDS_KEY, JSON.stringify(coords));
+  } catch (e) {}
+}
+
+function getSavedPrayerCalendar() {
+  try {
+    const raw = localStorage.getItem(PRAYER_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && parsed.days && typeof parsed.days === "object") {
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function savePrayerCalendar(data) {
+  try {
+    localStorage.setItem(PRAYER_CACHE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function formatDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function cleanTimeStr(raw) {
+  if (!raw) return "--:--";
+  const m = String(raw).match(/(\d{1,2}):(\d{2})/);
+  if (!m) return "--:--";
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
+}
+
+function updatePrayerLocationBadge() {
+  if (!prayerLocationLabel) return;
+  const coords = getSavedPrayerCoords();
+  if (!coords) {
+    prayerLocationLabel.textContent = t(lang, "prayerLocationPrompt");
+    return;
+  }
+  if (coords.city) {
+    prayerLocationLabel.textContent = coords.city;
+  } else {
+    prayerLocationLabel.textContent = `${t(lang, "prayerLocationSaved")} (${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)})`;
+  }
+}
+
+function renderPrayerGrid(timings) {
+  if (!timings) return;
+  PRAYER_KEYS.forEach(k => {
+    const el = document.getElementById("time-" + k);
+    if (el) el.textContent = timings[k] || "--:--";
+  });
+}
+
+function parseTimeOnDate(baseDate, hhmm) {
+  const m = String(hhmm || "").match(/^(\d{2}):(\d{2})$/);
+  if (!m) return null;
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), Number(m[1]), Number(m[2]), 0, 0);
+  return d;
+}
+
+function updateNextPrayerCountdown() {
+  if (!currentTodayTimings || !prayerNextBanner || !prayerNextName || !prayerCountdown) return;
+  const now = new Date();
+  let targetKey = null;
+  let targetDate = null;
+  let isTomorrow = false;
+
+  for (const k of PRAYER_KEYS) {
+    const dt = parseTimeOnDate(now, currentTodayTimings[k]);
+    if (dt && dt.getTime() > now.getTime()) {
+      targetKey = k;
+      targetDate = dt;
+      break;
+    }
+  }
+
+  if (!targetKey) {
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const fallbackTimings = currentTomorrowTimings || currentTodayTimings;
+    const dtTomorrow = parseTimeOnDate(tomorrow, fallbackTimings.Fajr);
+    if (dtTomorrow) {
+      targetKey = "Fajr";
+      targetDate = dtTomorrow;
+      isTomorrow = true;
+    }
+  }
+
+  document.querySelectorAll(".prayer-item").forEach(item => {
+    item.classList.toggle("next-prayer", item.getAttribute("data-prayer") === targetKey);
+  });
+
+  if (!targetKey || !targetDate) {
+    prayerNextBanner.hidden = true;
+    return;
+  }
+
+  const diffMs = Math.max(0, targetDate.getTime() - now.getTime());
+  const totalSec = Math.floor(diffMs / 1000);
+  const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  const secs = String(totalSec % 60).padStart(2, "0");
+
+  const label = t(lang, PRAYER_I18N_MAP[targetKey]);
+  prayerNextName.textContent = isTomorrow ? `${label} ${t(lang, "prayerTomorrowTag")}` : label;
+  prayerCountdown.textContent = `${hrs}:${mins}:${secs}`;
+  prayerNextBanner.hidden = false;
+}
+
+function startPrayerCountdownLoop() {
+  if (prayerCountdownTimer) clearInterval(prayerCountdownTimer);
+  updateNextPrayerCountdown();
+  prayerCountdownTimer = setInterval(updateNextPrayerCountdown, 1000);
+}
+
+function loadPrayerFromCache() {
+  const cal = getSavedPrayerCalendar();
+  if (!cal || !cal.days) return false;
+  const now = new Date();
+  const todayKey = formatDateKey(now);
+  const tomorrowKey = formatDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+
+  const keys = Object.keys(cal.days).sort();
+  const todayEntry = cal.days[todayKey] || (keys.length ? cal.days[keys[keys.length - 1]] : null);
+  if (!todayEntry) return false;
+
+  currentTodayTimings = todayEntry;
+  currentTomorrowTimings = cal.days[tomorrowKey] || todayEntry;
+  renderPrayerGrid(currentTodayTimings);
+  startPrayerCountdownLoop();
+  return true;
+}
+
+async function resolveCityName(lat, lon) {
+  try {
+    const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=${encodeURIComponent(lang)}`);
+    if (!res.ok) return "";
+    const j = await res.json();
+    const city = j.city || j.locality || j.principalSubdivision || "";
+    const country = j.countryName || "";
+    return [city, country].filter(Boolean).join("، ");
+  } catch (e) {
+    return "";
+  }
+}
+
+async function fetchAndCachePrayerCalendar(lat, lon, silent = false) {
+  if (!silent) setPrayerStatus(t(lang, "prayerFetching"));
+  const now = new Date();
+  const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+
+  const urls = [
+    `https://api.aladhan.com/v1/calendar/${now.getFullYear()}/${now.getMonth() + 1}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}`,
+    `https://api.aladhan.com/v1/calendar/${nextMonthDate.getFullYear()}/${nextMonthDate.getMonth() + 1}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}`
+  ];
+
+  const existing = getSavedPrayerCalendar();
+  const daysMap = existing && existing.days ? { ...existing.days } : {};
+
+  const responses = await Promise.all(urls.map(u => fetch(u).catch(() => null)));
+  let fetchedAny = false;
+
+  for (const res of responses) {
+    if (!res || !res.ok) continue;
+    const json = await res.json();
+    const listDays = Array.isArray(json.data) ? json.data : [];
+    listDays.forEach(dayObj => {
+      const greg = dayObj?.date?.gregorian?.date; // DD-MM-YYYY
+      const timings = dayObj?.timings;
+      if (!greg || !timings) return;
+      const parts = greg.split("-");
+      if (parts.length !== 3) return;
+      const isoKey = `${parts[2]}-${parts[1]}-${parts[0]}`;
+      daysMap[isoKey] = {
+        Fajr: cleanTimeStr(timings.Fajr),
+        Sunrise: cleanTimeStr(timings.Sunrise),
+        Dhuhr: cleanTimeStr(timings.Dhuhr),
+        Asr: cleanTimeStr(timings.Asr),
+        Maghrib: cleanTimeStr(timings.Maghrib),
+        Isha: cleanTimeStr(timings.Isha)
+      };
+      fetchedAny = true;
+    });
+  }
+
+  if (!fetchedAny) throw new Error("Failed to fetch prayer calendar");
+
+  savePrayerCalendar({
+    lat,
+    lon,
+    updatedAt: Date.now(),
+    days: daysMap
+  });
+
+  loadPrayerFromCache();
+  setPrayerStatus(t(lang, "prayerUpdatedOnline"));
+}
+
+function requestUserLocationAndLoadPrayers() {
+  if (!("geolocation" in navigator)) {
+    setPrayerStatus(t(lang, "prayerGeoUnsupported"));
+    return;
+  }
+  setPrayerStatus(t(lang, "prayerRequestingLocation"));
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const lat = Number(pos.coords.latitude.toFixed(4));
+      const lon = Number(pos.coords.longitude.toFixed(4));
+      const prev = getSavedPrayerCoords();
+      savePrayerCoords({ lat, lon, city: prev && prev.city ? prev.city : "" });
+      updatePrayerLocationBadge();
+
+      resolveCityName(lat, lon).then(cityName => {
+        if (cityName) {
+          savePrayerCoords({ lat, lon, city: cityName });
+          updatePrayerLocationBadge();
+        }
+      });
+
+      try {
+        await fetchAndCachePrayerCalendar(lat, lon, false);
+      } catch (e) {
+        const hasCache = loadPrayerFromCache();
+        setPrayerStatus(t(lang, hasCache ? "prayerFetchFailedWithCache" : "prayerFetchFailedNoCache"));
+      }
+    },
+    () => {
+      setPrayerStatus(t(lang, "prayerPermissionDenied"));
+    },
+    { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 }
+  );
+}
+
+async function initPrayerTimes(forceOnlineRefresh = false) {
+  updatePrayerLocationBadge();
+  const coords = getSavedPrayerCoords();
+  const hasCache = loadPrayerFromCache();
+
+  if (!coords) {
+    if (!hasCache) setPrayerStatus(t(lang, "prayerNeedLocationFirst"));
+    return;
+  }
+
+  if (hasCache && !navigator.onLine) {
+    setPrayerStatus(t(lang, "prayerLoadedOffline"));
+    return;
+  }
+
+  if (navigator.onLine) {
+    try {
+      await fetchAndCachePrayerCalendar(coords.lat, coords.lon, hasCache && !forceOnlineRefresh);
+    } catch (e) {
+      setPrayerStatus(t(lang, hasCache ? "prayerFetchFailedWithCache" : "prayerFetchFailedNoCache"));
+    }
+  } else if (hasCache) {
+    setPrayerStatus(t(lang, "prayerLoadedOffline"));
+  }
+}
+
+if (locatePrayerBtn) {
+  locatePrayerBtn.onclick = requestUserLocationAndLoadPrayers;
+}
+
+if (refreshPrayerBtn) {
+  refreshPrayerBtn.onclick = async () => {
+    const coords = getSavedPrayerCoords();
+    if (!coords) {
+      requestUserLocationAndLoadPrayers();
+      return;
+    }
+    await initPrayerTimes(true);
+  };
+}
+
+window.addEventListener("online", () => {
+  const coords = getSavedPrayerCoords();
+  if (coords) initPrayerTimes(false);
+});
+
+window.addEventListener("offline", () => {
+  if (loadPrayerFromCache()) setPrayerStatus(t(lang, "prayerLoadedOffline"));
+});
+
+const _origApplyLanguageUI = applyLanguageUI;
+applyLanguageUI = function() {
+  _origApplyLanguageUI();
+  updatePrayerLocationBadge();
+  updateNextPrayerCountdown();
+  const coords = getSavedPrayerCoords();
+  if (coords && navigator.onLine) {
+    resolveCityName(coords.lat, coords.lon).then(cityName => {
+      if (cityName) {
+        savePrayerCoords({ lat: coords.lat, lon: coords.lon, city: cityName });
+        updatePrayerLocationBadge();
+      }
+    });
+  }
+};
+
+initPrayerTimes(false);
+
+
+// ===== Hamburger Menu (☰) for Prayer Times & Quran View =====
+const navMenuWrap = document.getElementById("navMenuWrap");
+const navMenuTrigger = document.getElementById("navMenuTrigger");
+const navDrawerMenu = document.getElementById("navDrawerMenu");
+const menuQuranBtn = document.getElementById("menuQuranBtn");
+const menuPrayerBtn = document.getElementById("menuPrayerBtn");
+const prayerSectionEl = document.getElementById("prayerSection");
+
+function closeNavDrawer() {
+  if (!navDrawerMenu || !navMenuTrigger) return;
+  navDrawerMenu.hidden = true;
+  navMenuTrigger.setAttribute("aria-expanded", "false");
+}
+
+function setActiveNavTab(tab) {
+  if (menuQuranBtn) menuQuranBtn.classList.toggle("active", tab === "quran");
+  if (menuPrayerBtn) menuPrayerBtn.classList.toggle("active", tab === "prayer");
+}
+
+if (navMenuTrigger && navDrawerMenu) {
+  navMenuTrigger.onclick = (e) => {
+    e.stopPropagation();
+    const isOpen = !navDrawerMenu.hidden;
+    navDrawerMenu.hidden = isOpen;
+    navMenuTrigger.setAttribute("aria-expanded", String(!isOpen));
+  };
+}
+
+document.addEventListener("click", (e) => {
+  if (navMenuWrap && !navMenuWrap.contains(e.target)) {
+    closeNavDrawer();
+  }
+});
+
+if (menuQuranBtn) {
+  menuQuranBtn.onclick = () => {
+    if (prayerSectionEl) prayerSectionEl.hidden = true;
+    setActiveNavTab("quran");
+    closeNavDrawer();
+  };
+}
+
+if (menuPrayerBtn) {
+  menuPrayerBtn.onclick = () => {
+    if (prayerSectionEl) {
+      prayerSectionEl.hidden = false;
+      prayerSectionEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    setActiveNavTab("prayer");
+    closeNavDrawer();
+    initPrayerTimes(false);
+  };
+}
